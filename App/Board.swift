@@ -88,8 +88,11 @@ struct Board: View {
             .simultaneousGesture(MagnifyGesture().updating($pinch) { v, state, _ in
                 state = v.magnification
             }.onEnded { v in zoom = min(max(zoom*v.magnification, 0.1), 3) })
-            .onAppear { screen = geo.size; fit() }
-            .onChange(of: geo.size) { _, size in screen = size }
+            .onChange(of: geo.size, initial: true) { _, size in
+                guard size.width > 150, size.height > 150 else { return }
+                screen = size
+                fit(using: size)
+            }
         }
         .safeAreaInset(edge: .bottom) { controls }
         .tint(palette.ink)
@@ -127,7 +130,7 @@ struct Board: View {
                 }
             }
             context.fill(dots, with: .color(.white.opacity(0.17)))
-            let items = cards.map { $0.id == moved?.id ? moved! : $0 }
+            let items = cards.map { item in moved.flatMap { $0.id == item.id ? $0 : nil } ?? item }
             for item in items {
                 for other in item.connections {
                     guard let end = items.first(where: { $0.id == other }) else { continue }
@@ -143,7 +146,7 @@ struct Board: View {
     }
 
     private func pin(_ item: BoardCard, size: CGSize) -> some View {
-        let shown = moved?.id == item.id ? moved! : item
+        let shown = moved.flatMap { $0.id == item.id ? $0 : nil } ?? item
         return PinFace(card: shown)
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected == item.id ? palette.ink : .clear, lineWidth: 3))
             .shadow(color: .black.opacity(0.4), radius: 8, y: 5)
@@ -178,6 +181,15 @@ struct Board: View {
                 HStack {
                     Button("Edit", systemImage: "slider.horizontal.3") { editing = card }
                     Spacer()
+                    if card.kind == .photo {
+                        Button("Pin photo colors", systemImage: "paintpalette.fill") {
+                            let colors = Palette.sample(card.photo)
+                            if !colors.isEmpty {
+                                editing = BoardCard(project: project, kind: .palette, x: card.x+60, y: card.y+110, swatches: colors)
+                            }
+                        }
+                        Spacer()
+                    }
                     if card.kind == .link, let url = URL(string: card.link), ["http","https"].contains(url.scheme?.lowercased() ?? "") {
                         Link(destination: url) { Image(systemName: "safari") }.accessibilityLabel("Open reference")
                         Spacer()
@@ -191,7 +203,7 @@ struct Board: View {
                     }
                     Button("Connect", systemImage: "link") { linking = card.id }.disabled(cards.count < 2)
                     Spacer()
-                    Button("Bring to front", systemImage: "square.2.layers.3d.top.filled") { library.change { $0.studio.place(card) } }
+                    Button("Bring to front", systemImage: "square.3.layers.3d.top.filled") { library.change { $0.studio.place(card) } }
                     Spacer()
                     Button("Remove", systemImage: "trash", role: .destructive) { remove = card }
                     Spacer()
@@ -218,6 +230,11 @@ struct Board: View {
 
     private func create(_ kind: BoardCard.Kind) {
         var card = BoardCard(project: project, kind: kind, x: center.x, y: center.y)
+        for _ in 0..<4 {
+            guard cards.contains(where: { abs($0.x-card.x) < 28 && abs($0.y-card.y) < 28 }) else { break }
+            card.x += 32
+            card.y += 32
+        }
         if kind == .palette {
             card.swatches = Palette.sample(library.data.artwork(for: project))
             if card.swatches.isEmpty { card.swatches = [palette.source,0xF5D79C,0x68647D] }
@@ -228,15 +245,25 @@ struct Board: View {
         editing = card
     }
 
-    private func fit() {
+    private func fit(using size: CGSize? = nil) {
+        let viewport = size ?? screen
+        guard viewport.width > 150, viewport.height > 150 else { return }
         guard !cards.isEmpty else { center = .zero; zoom = 1; return }
         var bounds = CGRect.null
         for item in cards {
-            let r = 150*item.scale
-            bounds = bounds.union(CGRect(x: item.x-r, y: item.y-r, width: 2*r, height: 2*r))
+            let theta = item.angle * .pi / 180
+            let halfHeight: Double
+            switch item.kind {
+            case .palette, .link, .track: halfHeight = 95
+            case .note: halfHeight = 125
+            default: halfHeight = 170
+            }
+            let w = item.scale * (92*abs(cos(theta)) + halfHeight*abs(sin(theta)))
+            let h = item.scale * (92*abs(sin(theta)) + halfHeight*abs(cos(theta)))
+            bounds = bounds.union(CGRect(x: item.x-w, y: item.y-h, width: 2*w, height: 2*h))
         }
         center = CGPoint(x: bounds.midX, y: bounds.midY)
-        zoom = min(1.2, max(0.1, min((screen.width-24)/bounds.width, (screen.height-24)/bounds.height)))
+        zoom = min(1.2, max(0.1, min((viewport.width-32)/bounds.width, (viewport.height-32)/bounds.height)))
     }
 
     private func importPhotos(_ selection: [PhotosPickerItem]) {

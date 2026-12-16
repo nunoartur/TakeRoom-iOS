@@ -62,9 +62,11 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
     }
 
-    @objc private func routeChanged(_ note: Notification) {
+    @objc nonisolated private func routeChanged(_ note: Notification) {
         if let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
-           raw == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue { pause() }
+           raw == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
+            Task { @MainActor [weak self] in self?.pause() }
+        }
     }
 
     func reconcile(_ data: Catalog) {

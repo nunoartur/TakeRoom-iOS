@@ -1,5 +1,6 @@
 import SwiftUI
 import AVFoundation
+import Combine
 
 @MainActor
 private final class VoiceSession: ObservableObject {
@@ -226,7 +227,7 @@ struct VoiceSheet: View {
         .interactiveDismissDisabled(voice.recording || voice.requesting || voice.pending != nil)
         .onDisappear { voice.leave(library) }
         .onChange(of: phase) { _, value in if value == .background { voice.leave(library) } }
-        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { event in
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: DispatchQueue.main)) { event in
             if (event.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue {
                 voice.leave(library)
             }

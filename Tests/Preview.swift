@@ -7,6 +7,9 @@ struct TestScreen: View {
         switch screen {
         case "board": NavigationStack { Board(project: nil) }
         case "tasks": NavigationStack { Planner() }
+        case "checklist": if let item = library.data.studio.tasks.last { TaskEditor(item: item) }
+        case "project": if let album = library.data.projects.first { NavigationStack { CollectionView(section: 0, projectID: album.id) } }
+        case "palette": if let album = library.data.projects.first { ThemeSheet(scope: album.id) }
         case "theme": ThemeSheet()
         case "voice": if let song = library.data.tracks.first { VoiceSheet(trackID: song.id) }
         default: Opening()
@@ -15,11 +18,18 @@ struct TestScreen: View {
 
     static func seed(_ data: inout Catalog) {
         data = Catalog()
+        var album = Project(name: "Project preview")
+        if let source = Bundle.main.url(forResource: "AppIcon60x60@2x", withExtension: "png"),
+           let bytes = try? Data(contentsOf: source) { album.cover = try? Storage.saveImage(bytes) }
+        data.save(album)
         var song = Track(name: "Recorder check", version: "Draft", bpm: "90")
+        song.project = album.id
         song.file = "test-only"
         data.save(song)
         data.studio.place(BoardCard(kind: .note, x: -40, y: -130, angle: -5, text: "Revisit the second verse before the session."))
         data.studio.place(BoardCard(kind: .palette, x: 45, y: 65, angle: 6, text: "Cover colors", swatches: [0x6E4668,0xF79663,0xF9D8AF]))
+        let pins = data.studio.cards
+        data.studio.connect(pins[0].id, pins[1].id)
         var checklist = WorkItem(title: "Record harmonies", kind: .recording)
         checklist.steps = WorkKind.recording.suggestions.map { StepItem(name: $0) }
         checklist.steps[0].done = true

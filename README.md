@@ -17,6 +17,26 @@ Create a project from the plus menu. Open the project and import a track from Fi
 
 Tap a track to play it. Tap the player above the tab bar for the waveform, playback controls, notes and lyrics. Removing a project leaves the tracks in the library. Deleting a track removes its imported copy.
 
+## Version 1.1
+
+Back up the TakeRoom folder before updating. Sign the new package with the same Apple account and bundle identifier used for 1.0, then install over the existing copy. Keep the existing app installed. Version 1.1 reads the original library and adds empty boards, tasks and voice notes. Opening the updated library in the older version and saving changes there can remove new information.
+
+### Boards
+
+Open Boards for Loose ideas, or choose a project and open its board. Use the bottom bar to add photos, sticky notes, sketches, track references, web links and palettes. Drag a pin to position it, drag empty space to pan and pinch to zoom. Tap the viewfinder to fit everything on screen. Select a pin to change its size, rotation or caption, bring it to the front, play a linked song or remove it. Select the chain icon and tap a second pin to add or remove a connection. Deleting a project moves its pins to Loose ideas.
+
+### Appearance
+
+Open the palette button in Library for app settings and the optional intro animation. Automatic mode extracts colors from artwork on your device. The cover sets the background and the app lightens dark colors for readability. Tap a project or Now Playing cover to view its swatches and customize that palette. Tracks inherit the project choice unless you save a separate track palette. Select Use inherited palette to clear an override.
+
+### Tasks
+
+Open Tasks or the task list inside a project. Use the plus button to choose a category, due date, project or track. Add individual steps or start from a suggested checklist. Tap a task to edit or tick off steps, or tap its circle to complete or reopen all steps. Swipe to delete. Drop dates are planning entries only. TakeRoom does not schedule notifications, submit releases or buy ads.
+
+### Voice notes
+
+Open Voice notes from a track’s menu or Now Playing. Tap Record note and grant microphone access. Recording pauses your song. Tap Stop and save to keep the recording. The player remembers the song position for notes recorded on the current track. Tap the timestamp to listen from that point. Rename, share or delete recordings from the note menu. Replacing audio keeps the voice notes and clears their old timestamps. Deleting a track deletes its recordings and track pins.
+
 ## Backups
 
 Keep your original recordings. To back up app data, close the app and copy the entire TakeRoom folder from On My iPhone in Files to another location. Keep Library.json and the media files together with their names unchanged. The JSON file maps titles and notes to the stored audio and artwork. Avoid editing these files directly.
