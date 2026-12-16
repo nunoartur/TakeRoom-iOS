@@ -1,0 +1,133 @@
+import SwiftUI
+
+struct MiniPlayer: View {
+    @EnvironmentObject private var library: Library
+    @EnvironmentObject private var player: Player
+    let song: Track
+    let expand: () -> Void
+    var body: some View {
+        VStack(spacing: 0) {
+            ProgressView(value: min(song.duration, player.elapsed), total: max(0.01, song.duration))
+                .progressViewStyle(.linear)
+            HStack(spacing: 10) {
+                Button(action: expand) {
+                    HStack(spacing: 12) {
+                        Cover(file: library.data.cover(song), size: 44)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(song.name).font(.headline)
+                            if !song.version.isEmpty { Text(song.version).font(.subheadline).foregroundStyle(.secondary) }
+                        }.lineLimit(1)
+                        Spacer(minLength: 0)
+                    }.contentShape(Rectangle())
+                }
+                Button(action: player.toggle) {
+                    Image(systemName: player.playing ? "pause.fill" : "play.fill").frame(width: 42, height: 44)
+                }
+                Button { player.step(1) } label: { Image(systemName: "forward.end.fill").frame(width: 40, height: 44) }
+            }.font(.title3).buttonStyle(.plain).padding(.horizontal, 16).padding(.vertical, 9)
+        }.background(.regularMaterial)
+    }
+}
+
+struct NowPlaying: View {
+    @EnvironmentObject private var library: Library
+    @EnvironmentObject private var player: Player
+    @Environment(\.dismiss) private var dismiss
+    @State private var edit: EditItem?
+    var body: some View {
+        NavigationStack {
+            if let song = player.current {
+                ScrollView {
+                    VStack(spacing: 22) {
+                        Cover(file: library.data.cover(song), size: 268)
+                            .shadow(color: .black.opacity(0.4), radius: 16, y: 12)
+                        HStack {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(song.name).font(.title2.bold())
+                                Text(song.subtitle).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button { library.favorite(song.id) } label: {
+                                Image(systemName: song.favorite ? "heart.fill" : "heart").font(.title2)
+                                    .foregroundStyle(song.favorite ? Color.ember : Color.secondary)
+                            }.accessibilityLabel("Toggle favorite")
+                        }
+                        VStack {
+                            Waveform(peaks: song.peaks, position: player.elapsed / max(0.01, song.duration)) { fraction in
+                                player.seek(fraction * song.duration)
+                            }
+                            HStack {
+                                Text(timestamp(player.elapsed))
+                                Spacer()
+                                Text(timestamp(song.duration))
+                            }.monospacedDigit().font(.caption).foregroundStyle(.secondary)
+                        }
+                        HStack {
+                            Button { player.repeatOne.toggle() } label: {
+                                Image(systemName: "repeat.1")
+                                    .foregroundStyle(player.repeatOne ? Color.ember : Color.secondary)
+                            }.accessibilityLabel("Repeat track")
+                            Spacer()
+                            Button { player.step(-1) } label: { Image(systemName: "backward.end.fill") }
+                            Spacer()
+                            Button(action: player.toggle) {
+                                Image(systemName: player.playing ? "pause.circle.fill" : "play.circle.fill")
+                                    .font(.system(size: 66))
+                            }
+                            Spacer()
+                            Button { player.step(1) } label: { Image(systemName: "forward.end.fill") }
+                            Spacer()
+                            ShareLink(item: Storage.url(song.file)) { Image(systemName: "square.and.arrow.up").foregroundStyle(.secondary) }
+                        }.font(.title2).buttonStyle(.plain)
+                        if !song.notes.isEmpty { textBlock("Notes", song.notes) }
+                        if !song.lyrics.isEmpty { textBlock("Lyrics", song.lyrics) }
+                    }.padding(24)
+                }
+                .navigationTitle("Now playing").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                    ToolbarItem(placement: .primaryAction) { Button("Edit") { edit = .track(song) } }
+                }
+            }
+        }
+        .sheet(item: $edit) { item in Editor(item, existing: true) }
+        .onChange(of: player.current?.id) { _, value in if value == nil { dismiss() } }
+    }
+
+    private func textBlock(_ label: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Divider()
+            Text(label).font(.headline)
+            Text(text).lineSpacing(6).textSelection(.enabled).foregroundStyle(.secondary)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct Waveform: View {
+    let peaks: [Float]
+    let position: Double
+    var seek: (Double) -> Void
+    var body: some View {
+        GeometryReader { proxy in
+            Canvas { context, size in
+                let samples = peaks.isEmpty ? [Float](repeating: 0.1, count: 96) : peaks
+                let width = size.width / CGFloat(samples.count)
+                for (i, sample) in samples.enumerated() {
+                    let height = max(3, size.height * CGFloat(sample))
+                    let rect = CGRect(x: CGFloat(i) * width, y: (size.height-height)/2, width: width * 0.65, height: height)
+                    let played = Double(i) / Double(samples.count) < position
+                    context.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(played ? Color.ember : Color.gray))
+                }
+            }
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+                seek(max(0, min(1, Double(value.location.x / max(1, proxy.size.width)))))
+            })
+            .accessibilityLabel("Playback position")
+            .accessibilityValue("\(Int(position*100)) percent")
+            .accessibilityAdjustableAction { direction in
+                seek(min(1, max(0, position + (direction == .increment ? 0.05 : -0.05))))
+            }
+        }.frame(height: 56)
+    }
+}

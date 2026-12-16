@@ -1,0 +1,32 @@
+name: Build iPhone app
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'App/**'
+      - 'Tests/**'
+      - 'Scripts/**'
+      - '.github/workflows/iphone.yml'
+permissions:
+  contents: read
+concurrency:
+  group: takeroom-iphone
+  cancel-in-progress: true
+jobs:
+  ios:
+    if: github.event.repository.private == true
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test and compile for iPhone
+        run: bash Scripts/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TakeRoom-iPhone
+          path: build/TakeRoom.ipa
+          if-no-files-found: error
+          retention-days: 7

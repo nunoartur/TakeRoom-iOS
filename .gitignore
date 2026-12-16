@@ -1,0 +1,14 @@
+/.checks/
+/build/
+*.ipa
+*.xcuserstate
+.DS_Store
+*.mp3
+*.wav
+*.m4a
+*.flac
+*.jpg
+*.png
+*.p12
+*.mobileprovision
+.env
