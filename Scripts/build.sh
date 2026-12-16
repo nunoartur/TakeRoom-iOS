@@ -15,7 +15,7 @@ xcrun swift Scripts/Icon.swift "$app"
 plutil -convert binary1 -o "$app/Info.plist" App/Info.plist
 plutil -lint "$app/Info.plist"
 test -x "$app/TakeRoom"
-xcrun lipo -verify_arch arm64 "$app/TakeRoom"
+xcrun lipo "$app/TakeRoom" -verify_arch arm64
 (cd "$work" && zip -q -r TakeRoom.ipa Payload)
 unzip -tq "$work/TakeRoom.ipa"
 if unzip -Z1 "$work/TakeRoom.ipa" | grep -Ei '\.(mp3|wav|m4a|flac|aiff?|caf|ogg|aac|jpg|jpeg)$'; then
