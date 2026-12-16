@@ -13,6 +13,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private var catalog = Catalog()
     private var audio: AVAudioPlayer?
     private var timer: Timer?
+    private var voiceInUse = false
     private var resumeAfterInterruption = false
 
     override init() {
@@ -67,10 +68,12 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func reconcile(_ data: Catalog) {
+        let oldCover = current.flatMap { catalog.cover($0) }
         catalog = data
         queue.removeAll { id in !data.tracks.contains { $0.id == id } }
         guard let old = current else { return }
         if let updated = data.tracks.first(where: { $0.id == old.id }), updated.file == old.file {
+            guard updated != old || oldCover != data.cover(updated) else { return }
             current = updated
             metadata()
         } else {
@@ -82,20 +85,38 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
     }
 
-    func play(_ track: Track, in list: [Track], catalog: Catalog) {
-        self.catalog = catalog
-        queue = list.map(\.id)
-        load(track)
+    func beginVoice() {
+        resumeAfterInterruption = false
+        pause()
+        voiceInUse = true
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
     }
 
-    private func load(_ track: Track) {
+    func endVoice() {
+        guard voiceInUse else { return }
+        voiceInUse = false
+        let session = AVAudioSession.sharedInstance()
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        try? session.setCategory(.playback)
+        metadata()
+    }
+
+    func play(_ track: Track, in list: [Track], catalog: Catalog, at seconds: Double = 0) {
+        guard !voiceInUse else { return }
+        self.catalog = catalog
+        queue = list.map(\.id)
+        load(track, at: seconds)
+    }
+
+    private func load(_ track: Track, at seconds: Double = 0) {
         do {
             let next = try AVAudioPlayer(contentsOf: Storage.url(track.file))
             audio?.stop()
             audio = next
             next.delegate = self
             current = track
-            elapsed = 0
+            next.currentTime = min(seconds, next.duration)
+            elapsed = next.currentTime
             resume()
         } catch { self.error = "Unable to open the audio file for \(track.name)." }
     }
@@ -105,7 +126,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func resume() {
-        guard let audio else { return }
+        guard !voiceInUse, let audio else { return }
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .default)
@@ -142,7 +163,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func step(_ delta: Int, automatic: Bool = false) {
-        guard let song = current, let index = queue.firstIndex(of: song.id) else { return }
+        guard !voiceInUse, let song = current, let index = queue.firstIndex(of: song.id) else { return }
         if delta < 0 && elapsed > 3 { seek(0); return }
         if automatic && repeatOne { seek(0); resume(); return }
         if automatic && index + 1 == queue.count { pause(); seek(0); return }
@@ -158,7 +179,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     private func metadata() {
-        guard let track = current else { return }
+        guard !voiceInUse, let track = current else { return }
         var values: [String: Any] = [
             MPMediaItemPropertyTitle: track.name,
             MPMediaItemPropertyArtist: track.version,

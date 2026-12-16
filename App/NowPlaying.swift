@@ -34,13 +34,21 @@ struct NowPlaying: View {
     @EnvironmentObject private var player: Player
     @Environment(\.dismiss) private var dismiss
     @State private var edit: EditItem?
+    @State private var voice: Track?
+    @State private var artwork: Track?
+    @State private var task: WorkItem?
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    private var palette: Palette { library.data.palette(player.current?.id) }
     var body: some View {
         NavigationStack {
             if let song = player.current {
                 ScrollView {
                     VStack(spacing: 22) {
-                        Cover(file: library.data.cover(song), size: 268)
-                            .shadow(color: .black.opacity(0.4), radius: 16, y: 12)
+                        Button { artwork = song } label: {
+                            Cover(file: library.data.cover(song), size: 268).id(song.id)
+                                .shadow(color: .black.opacity(0.4), radius: 16, y: 12)
+                                .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                        }.buttonStyle(.plain).accessibilityLabel("View cover and palette")
                         HStack {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(song.name).font(.title2.bold())
@@ -49,11 +57,11 @@ struct NowPlaying: View {
                             Spacer()
                             Button { library.favorite(song.id) } label: {
                                 Image(systemName: song.favorite ? "heart.fill" : "heart").font(.title2)
-                                    .foregroundStyle(song.favorite ? Color.ember : Color.secondary)
+                                    .foregroundStyle(song.favorite ? palette.ink : Color.secondary)
                             }.accessibilityLabel("Toggle favorite")
                         }
                         VStack {
-                            Waveform(peaks: song.peaks, position: player.elapsed / max(0.01, song.duration)) { fraction in
+                            Waveform(ink: palette.ink, peaks: song.peaks, position: player.elapsed / max(0.01, song.duration)) { fraction in
                                 player.seek(fraction * song.duration)
                             }
                             HStack {
@@ -65,7 +73,7 @@ struct NowPlaying: View {
                         HStack {
                             Button { player.repeatOne.toggle() } label: {
                                 Image(systemName: "repeat.1")
-                                    .foregroundStyle(player.repeatOne ? Color.ember : Color.secondary)
+                                    .foregroundStyle(player.repeatOne ? palette.ink : Color.secondary)
                             }.accessibilityLabel("Repeat track")
                             Spacer()
                             Button { player.step(-1) } label: { Image(systemName: "backward.end.fill") }
@@ -79,10 +87,20 @@ struct NowPlaying: View {
                             Spacer()
                             ShareLink(item: Storage.url(song.file)) { Image(systemName: "square.and.arrow.up").foregroundStyle(.secondary) }
                         }.font(.title2).buttonStyle(.plain)
+                        HStack(spacing: 12) {
+                            Button { voice = song } label: {
+                                let count = library.data.studio.voices.filter { $0.track == song.id }.count
+                                Label(count > 0 ? "Voice notes · \(count)" : "Voice note", systemImage: "mic.fill")
+                            }
+                            Button("Task", systemImage: "plus") { task = WorkItem(project: song.project, track: song.id) }
+                        }.font(.subheadline.weight(.semibold)).buttonStyle(.bordered).buttonBorderShape(.capsule)
                         if !song.notes.isEmpty { textBlock("Notes", song.notes) }
                         if !song.lyrics.isEmpty { textBlock("Lyrics", song.lyrics) }
                     }.padding(24)
                 }
+                .background(palette.backdrop.ignoresSafeArea())
+                .animation(reduce ? nil : .easeInOut(duration: 0.45), value: palette)
+                .animation(reduce ? nil : .smooth(duration: 0.32), value: song.id)
                 .navigationTitle("Now playing").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
@@ -90,6 +108,10 @@ struct NowPlaying: View {
                 }
             }
         }
+        .tint(palette.ink)
+        .sheet(item: $voice) { song in VoiceSheet(trackID: song.id) }
+        .sheet(item: $artwork) { song in ArtView(id: song.id, title: song.name) }
+        .sheet(item: $task) { task in TaskEditor(item: task).tint(palette.ink) }
         .sheet(item: $edit) { item in Editor(item, existing: true) }
         .onChange(of: player.current?.id) { _, value in if value == nil { dismiss() } }
     }
@@ -104,6 +126,7 @@ struct NowPlaying: View {
 }
 
 struct Waveform: View {
+    let ink: Color
     let peaks: [Float]
     let position: Double
     var seek: (Double) -> Void
@@ -116,7 +139,7 @@ struct Waveform: View {
                     let height = max(3, size.height * CGFloat(sample))
                     let rect = CGRect(x: CGFloat(i) * width, y: (size.height-height)/2, width: width * 0.65, height: height)
                     let played = Double(i) / Double(samples.count) < position
-                    context.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(played ? Color.ember : Color.gray))
+                    context.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(played ? ink : Color.gray))
                 }
             }
             .contentShape(Rectangle())

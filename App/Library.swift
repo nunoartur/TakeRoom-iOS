@@ -6,13 +6,42 @@ enum Storage {
     static let index = directory.appendingPathComponent("Library.json")
     static func url(_ file: String) -> URL { directory.appendingPathComponent(file) }
 
+    private static let imageCache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.totalCostLimit = 45_000_000
+        return cache
+    }()
+
     static func image(_ file: String?) -> UIImage? {
         guard let file else { return nil }
-        return UIImage(contentsOfFile: url(file).path)
+        if let stored = imageCache.object(forKey: file as NSString) { return stored }
+        guard let image = UIImage(contentsOfFile: url(file).path) else { return nil }
+        imageCache.setObject(image, forKey: file as NSString, cost: Int(image.size.width * image.size.height * 4))
+        return image
     }
 
-    static func saveImage(_ data: Data) throws -> String {
+    static func discard(_ file: String) {
+        guard file == (file as NSString).lastPathComponent,
+              UUID(uuidString: (file as NSString).deletingPathExtension) != nil else { return }
+        imageCache.removeObject(forKey: file as NSString)
+        try? FileManager.default.removeItem(at: url(file))
+    }
+
+    static func saveImage(_ data: Data, square: Bool = true) throws -> String {
         guard let image = UIImage(data: data), image.size.width > 0 else { throw Issue.picture }
+        if !square {
+            let factor = min(1, 1500 / max(image.size.width, image.size.height))
+            let size = CGSize(width: max(1, image.size.width * factor), height: max(1, image.size.height * factor))
+            let settings = UIGraphicsImageRendererFormat()
+            settings.scale = 1
+            let renderer = UIGraphicsImageRenderer(size: size, format: settings)
+            let bytes = renderer.jpegData(withCompressionQuality: 0.9) { _ in
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
+            let file = UUID().uuidString + ".jpg"
+            try bytes.write(to: url(file), options: .atomic)
+            return file
+        }
         let side = min(1100, min(image.size.width, image.size.height))
         let scale = side / min(image.size.width, image.size.height)
         let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
@@ -101,9 +130,7 @@ final class Library: ObservableObject {
         let obsolete = data.files.subtracting(next.files)
         data = next
         player.reconcile(next)
-        for file in obsolete where UUID(uuidString: (file as NSString).deletingPathExtension) != nil {
-            try? FileManager.default.removeItem(at: Storage.url(file))
-        }
+        for file in obsolete { Storage.discard(file) }
     }
 
     func change(_ update: (inout Catalog) -> Void) {

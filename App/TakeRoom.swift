@@ -5,17 +5,23 @@ struct TakeRoomApp: App {
     @StateObject private var library = Library()
     var body: some Scene {
         WindowGroup {
-            Home()
+            Group {
+                #if SCREEN_CHECK
+                TestScreen().onAppear {
+                    if ProcessInfo.processInfo.environment["TAKEROOM_SCREEN"] != "library" {
+                        library.change { TestScreen.seed(&$0) }
+                    }
+                }
+                #else
+                Opening()
+                #endif
+            }
                 .environmentObject(library)
                 .environmentObject(library.player)
-                .tint(.ember)
+                .tint(library.data.palette().ink)
                 .preferredColorScheme(.dark)
         }
     }
-}
-
-extension Color {
-    static let ember = Color(red: 1, green: 0.4, blue: 0.22)
 }
 
 struct Cover: View {
@@ -41,25 +47,27 @@ struct Home: View {
     @EnvironmentObject private var player: Player
     @State private var section = 0
     @State private var expanded = false
+
+    private func page<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        NavigationStack {
+            content().navigationDestination(for: UUID.self) { id in
+                CollectionView(section: 0, projectID: id)
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let song = player.current {
+                MiniPlayer(song: song) { expanded = true }.tint(library.data.palette(song.id).ink)
+            }
+        }
+    }
+
     var body: some View {
         TabView(selection: $section) {
-            ForEach(0..<3, id: \.self) { i in
-                NavigationStack {
-                    CollectionView(section: i)
-                        .navigationDestination(for: UUID.self) { id in
-                            CollectionView(section: 0, projectID: id)
-                        }
-                }
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if let song = player.current {
-                        MiniPlayer(song: song) { expanded = true }
-                    }
-                }
-                .tabItem {
-                    Label(["Library","Tracks","Favorites"][i],
-                          systemImage: ["square.stack.fill","waveform","heart.fill"][i])
-                }.tag(i)
-            }
+            page { CollectionView(section: 0) }.tabItem { Label("Library", systemImage: "square.stack.fill") }.tag(0)
+            page { CollectionView(section: 1) }.tabItem { Label("Tracks", systemImage: "waveform") }.tag(1)
+            page { BoardList() }.tabItem { Label("Boards", systemImage: "square.grid.2x2.fill") }.tag(2)
+            page { Planner() }.tabItem { Label("Tasks", systemImage: "checklist") }.tag(3)
+            page { CollectionView(section: 2) }.tabItem { Label("Favorites", systemImage: "heart.fill") }.tag(4)
         }
         .sheet(isPresented: $expanded) { NowPlaying().presentationDragIndicator(.visible) }
         .alert("TakeRoom", isPresented: Binding(get: { library.error != nil || player.error != nil }, set: { if !$0 { library.error = nil; player.error = nil } })) {
@@ -77,6 +85,10 @@ struct CollectionView: View {
     @State private var query = ""
     @State private var editor: EditItem?
     @State private var remove: EditItem?
+    @State private var appearance = false
+    @State private var artwork = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    private var palette: Palette { library.data.palette(projectID) }
     private var project: Project? { library.data.projects.first { $0.id == projectID } }
     private var projects: [Project] {
         library.data.projects.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
@@ -98,7 +110,15 @@ struct CollectionView: View {
             if let project {
                 Section {
                     VStack(spacing: 12) {
-                        Cover(file: project.cover, size: 164)
+                        Button { artwork = true } label: {
+                            Cover(file: project.cover, size: 174)
+                                .shadow(color: palette.ink.opacity(0.18), radius: 25, y: 12)
+                        }.buttonStyle(.plain).accessibilityLabel("View cover and palette")
+                        HStack(spacing: 10) {
+                            NavigationLink { Board(project: project.id) } label: { Label("Board", systemImage: "square.grid.2x2") }
+                            NavigationLink { Planner(project: project.id) } label: { Label("Tasks", systemImage: "checklist") }
+                            Button { appearance = true } label: { Image(systemName: "paintpalette") }.accessibilityLabel("Project palette")
+                        }.font(.subheadline.weight(.semibold)).buttonStyle(.bordered).buttonBorderShape(.capsule)
                         if !project.notes.isEmpty { Text(project.notes).foregroundStyle(.secondary).textSelection(.enabled) }
                         if let first = tracks.first {
                             Button { player.play(first, in: tracks, catalog: library.data) } label: {
@@ -140,7 +160,7 @@ struct CollectionView: View {
                     } else {
                         VStack(spacing: 16) {
                             if project == nil {
-                                Image(systemName: "waveform").font(.system(size: 62, weight: .semibold)).foregroundStyle(Color.ember)
+                                Image(systemName: "waveform").font(.system(size: 62, weight: .semibold)).foregroundStyle(palette.ink)
                                     .padding(.bottom, 8)
                             }
                             Text(isLibrary ? "Your library is empty" : "No tracks yet").font(.title2.bold())
@@ -163,9 +183,19 @@ struct CollectionView: View {
             }
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .listRowBackground(Color.clear)
+        .background(palette.backdrop.opacity(projectID == nil ? 0.21 : 0.78).ignoresSafeArea())
+        .tint(palette.ink)
+        .animation(reduce ? nil : .easeInOut(duration: 0.42), value: palette)
         .navigationTitle(title)
         .searchable(text: $query, prompt: "Tracks, versions, lyrics")
         .toolbar {
+            if isLibrary {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Appearance", systemImage: "paintpalette") { appearance = true }
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Import track", systemImage: "waveform.badge.plus", action: addTrack)
@@ -176,6 +206,10 @@ struct CollectionView: View {
                         .font(.title2).accessibilityLabel("Library actions")
                 }
             }
+        }
+        .sheet(isPresented: $appearance) { ThemeSheet(scope: projectID) }
+        .sheet(isPresented: $artwork) {
+            if let project { ArtView(id: project.id, title: project.name) }
         }
         .sheet(item: $editor) { item in
             Editor(item, existing: library.data.projects.contains { $0.id == item.id } || library.data.tracks.contains { $0.id == item.id })
@@ -188,13 +222,13 @@ struct CollectionView: View {
                     library.change { $0.removeProject(p.id) }
                     if projectID == p.id && library.error == nil { dismiss() }
                 case .track(let t):
-                    library.change { $0.tracks.removeAll { $0.id == t.id } }
+                    library.change { $0.removeTrack(t.id) }
                 }
             }
         } message: { item in
             switch item {
-            case .project(let p): Text("Delete “\(p.name)” and keep its tracks in your library?")
-            case .track(let t): Text("Delete “\(t.name)” and its local audio, notes and lyrics?")
+            case .project(let p): Text("Delete “\(p.name)” and keep its tracks, tasks and pins? Pins move to Loose ideas.")
+            case .track(let t): Text("Delete “\(t.name)” and its audio, voice notes, pins, notes and lyrics?")
             }
         }
     }
@@ -218,6 +252,10 @@ struct SongRow: View {
     let list: [Track]
     let edit: () -> Void
     let remove: () -> Void
+    @State private var voice = false
+    @State private var appearance = false
+    @State private var task: WorkItem?
+    private var ink: Color { library.data.palette(track.id).ink }
     private var active: Bool { track.id == player.current?.id }
     var body: some View {
         HStack(spacing: 10) {
@@ -233,7 +271,7 @@ struct SongRow: View {
                             }
                         }
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(track.name).font(.headline).foregroundStyle(active ? Color.ember : Color.primary)
+                        Text(track.name).font(.headline).foregroundStyle(active ? ink : Color.primary)
                         Text(track.subtitle.isEmpty ? timestamp(track.duration) : track.subtitle)
                             .font(.subheadline).foregroundStyle(.secondary)
                     }.lineLimit(1)
@@ -242,9 +280,12 @@ struct SongRow: View {
             }
             Button { library.favorite(track.id) } label: {
                 Image(systemName: track.favorite ? "heart.fill" : "heart")
-                    .foregroundStyle(track.favorite ? Color.ember : Color.secondary).frame(width: 34, height: 44)
+                    .foregroundStyle(track.favorite ? ink : Color.secondary).frame(width: 34, height: 44)
             }.accessibilityLabel(track.favorite ? "Remove favorite" : "Favorite")
             Menu {
+                Button("Voice notes", systemImage: "mic.fill") { voice = true }
+                Button("New task", systemImage: "checklist") { task = WorkItem(project: track.project, track: track.id) }
+                Button("Track palette", systemImage: "paintpalette") { appearance = true }
                 Button("Edit track", systemImage: "pencil", action: edit)
                 ShareLink(item: Storage.url(track.file)) { Label("Share audio", systemImage: "square.and.arrow.up") }
                 Button("Delete track", systemImage: "trash", role: .destructive, action: remove)
@@ -253,5 +294,8 @@ struct SongRow: View {
                     .accessibilityLabel("Track actions")
             }
         }.buttonStyle(.plain).padding(.vertical, 5)
+        .sheet(isPresented: $voice) { VoiceSheet(trackID: track.id) }
+        .sheet(isPresented: $appearance) { ThemeSheet(scope: track.id) }
+        .sheet(item: $task) { item in TaskEditor(item: item).tint(ink) }
     }
 }
