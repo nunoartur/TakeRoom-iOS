@@ -207,7 +207,7 @@ struct ArtView: View {
                         }
                     }
                     Button("Choose palette", systemImage: "paintpalette") { picking = true }
-                        .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        .glassButtons().buttonBorderShape(.capsule)
                     Spacer()
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.backdrop.ignoresSafeArea())
             }

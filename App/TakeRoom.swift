@@ -10,7 +10,7 @@ struct TakeRoomApp: App {
                 TestScreen().onAppear {
                     if ProcessInfo.processInfo.environment["TAKEROOM_SCREEN"] != "library" {
                         library.change { TestScreen.seed(&$0) }
-                        if ["board", "project", "player", "mini"].contains(ProcessInfo.processInfo.environment["TAKEROOM_SCREEN"] ?? "") {
+                        if ["board", "photo", "project", "player", "mini"].contains(ProcessInfo.processInfo.environment["TAKEROOM_SCREEN"] ?? "") {
                             library.player.previewTrack(library.data.tracks.first)
                         }
                     }
@@ -91,6 +91,7 @@ struct CollectionView: View {
     @State private var appearance = false
     @State private var artwork = false
     @State private var showingBoard = false
+    @State private var showingTasks = false
     @Environment(\.accessibilityReduceMotion) private var reduce
     private var palette: Palette { library.data.palette(projectID) }
     private var project: Project? { library.data.projects.first { $0.id == projectID } }
@@ -118,11 +119,18 @@ struct CollectionView: View {
                             Cover(file: project.cover, size: 174)
                                 .shadow(color: palette.ink.opacity(0.18), radius: 25, y: 12)
                         }.buttonStyle(.plain).accessibilityLabel("View cover and palette")
-                        HStack(spacing: 10) {
-                            Button { showingBoard = true } label: { Label("Board", systemImage: "square.grid.2x2") }
-                            NavigationLink { Planner(project: project.id) } label: { Label("Tasks", systemImage: "checklist") }
-                            Button { appearance = true } label: { Image(systemName: "paintpalette") }.accessibilityLabel("Project palette")
-                        }.font(.subheadline.weight(.semibold)).glassButtons().buttonBorderShape(.capsule)
+                        HStack(spacing: 8) {
+                            Button { showingBoard = true } label: {
+                                HStack(spacing: 6) { Image(systemName: "square.grid.2x2"); Text("Board") }
+                            }
+                            Button { showingTasks = true } label: {
+                                HStack(spacing: 6) { Image(systemName: "checklist"); Text("Tasks") }
+                            }
+                            Button { appearance = true } label: { Image(systemName: "paintpalette") }
+                                .accessibilityLabel("Project palette")
+                        }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(palette.ink)
+                        .glassButtons().buttonBorderShape(.capsule).controlSize(.large)
                         if !project.notes.isEmpty { Text(project.notes).foregroundStyle(.secondary).textSelection(.enabled) }
                         if let first = tracks.first {
                             Button { player.play(first, in: tracks, catalog: library.data) } label: {
@@ -193,7 +201,7 @@ struct CollectionView: View {
         .tint(palette.ink)
         .animation(reduce ? nil : .easeInOut(duration: 0.42), value: palette)
         .navigationTitle(title)
-        .searchable(text: $query, prompt: "Tracks, versions, lyrics")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Tracks, versions, lyrics")
         .toolbar {
             if isLibrary {
                 ToolbarItem(placement: .topBarLeading) {
@@ -212,6 +220,7 @@ struct CollectionView: View {
             }
         }
         .sheet(isPresented: $appearance) { ThemeSheet(scope: projectID) }
+        .navigationDestination(isPresented: $showingTasks) { Planner(project: projectID) }
         .fullScreenCover(isPresented: $showingBoard) { BoardRoom(project: projectID) }
         .sheet(isPresented: $artwork) {
             if let project { ArtView(id: project.id, title: project.name) }

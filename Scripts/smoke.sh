@@ -22,7 +22,7 @@ codesign --force --sign - "$app"
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
 id=studio.takeroom.personal.t8c437
-for screen in library mini board player tasks theme voice project palette checklist; do
+for screen in library mini board photo player tasks theme voice project palette checklist; do
   SIMCTL_CHILD_TAKEROOM_SCREEN="$screen" xcrun simctl launch "$device" "$id"
   if [[ "$screen" == library ]]; then sleep 6; else sleep 3; fi
   xcrun simctl io "$device" screenshot "$PWD/build/screens/$screen.png"

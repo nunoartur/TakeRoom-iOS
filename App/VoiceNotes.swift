@@ -38,7 +38,7 @@ private final class VoiceSession: ObservableObject {
         let file = UUID().uuidString + ".m4a"
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
+            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP])
             try session.setActive(true)
             let config: [String: Any] = [
                 AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
@@ -247,7 +247,7 @@ struct VoiceSheet: View {
                 Label(voice.recording ? "Stop and save" : "Record note",
                       systemImage: voice.recording ? "stop.circle.fill" : "mic.circle.fill")
                     .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 7)
-            }.buttonStyle(.borderedProminent).tint(voice.recording ? Color.red : ink)
+            }.glassButtons(prominent: true).tint(voice.recording ? Color.red : ink)
                 .foregroundStyle(voice.recording ? Color.white : Color.black)
                 .disabled(voice.requesting || voice.pending != nil)
         }.padding(.vertical, 8)

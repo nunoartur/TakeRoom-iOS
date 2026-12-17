@@ -5,11 +5,11 @@ struct TestScreen: View {
     let screen = ProcessInfo.processInfo.environment["TAKEROOM_SCREEN"] ?? "library"
     @ViewBuilder var body: some View {
         switch screen {
-        case "board": Home().fullScreenCover(isPresented: .constant(true)) { BoardRoom(project: nil) }
+        case "board", "photo": Home().fullScreenCover(isPresented: .constant(true)) { BoardRoom(project: nil) }
         case "mini": Home()
         case "player": NowPlaying()
         case "tasks": NavigationStack { Planner() }
-        case "checklist": if let item = library.data.studio.tasks.last { TaskEditor(item: item) }
+        case "checklist": if let item = library.data.studio.tasks.last { TaskEditor(item: item).id(item.id) }
         case "project": if let album = library.data.projects.first { NavigationStack { CollectionView(section: 0, projectID: album.id) } }
         case "palette": if let album = library.data.projects.first { ThemeSheet(scope: album.id) }
         case "theme": ThemeSheet()
@@ -33,6 +33,9 @@ struct TestScreen: View {
         data.studio.place(BoardCard(kind: .palette, x: 45, y: 65, angle: 6, text: "Cover colors", swatches: [0x6E4668,0xF79663,0xF9D8AF]))
         let pins = data.studio.cards
         data.studio.connect(pins[0].id, pins[1].id)
+        if ProcessInfo.processInfo.environment["TAKEROOM_SCREEN"] == "photo" {
+            data.studio.place(BoardCard(kind: .photo, x: -40, y: 185, angle: -4, text: "Cover reference", photo: album.cover))
+        }
         var checklist = WorkItem(title: "Record harmonies", kind: .recording)
         checklist.steps = WorkKind.recording.suggestions.map { StepItem(name: $0) }
         checklist.steps[0].done = true

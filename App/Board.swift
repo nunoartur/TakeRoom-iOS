@@ -149,6 +149,13 @@ private struct Board: View {
                 fit(using: size)
             }
         }
+        #if SCREEN_CHECK
+        .onAppear {
+            if ProcessInfo.processInfo.environment["TAKEROOM_SCREEN"] == "photo" {
+                selected = cards.first(where: { $0.kind == .photo })?.id
+            }
+        }
+        #endif
         .safeAreaInset(edge: .bottom, spacing: 0) { controls }
         .background(palette.backdrop.ignoresSafeArea())
         .tint(palette.ink)

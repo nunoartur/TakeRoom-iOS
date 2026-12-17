@@ -52,7 +52,7 @@ struct Planner: View {
                         Text(status == 1 ? "No completed tasks" : items.isEmpty ? "Plan your next session" : "All caught up")
                             .font(.headline)
                         Button("New task", systemImage: "plus", action: add)
-                            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).foregroundStyle(.black)
+                            .glassButtons(prominent: true).buttonBorderShape(.capsule).foregroundStyle(.black)
                     }.frame(maxWidth: .infinity).padding(.vertical, 34)
                 }.listRowBackground(Color.clear)
             } else {
