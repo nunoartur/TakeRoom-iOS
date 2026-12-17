@@ -1,9 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+mkdir -p build/reel
 dest=$(mktemp -d "$PWD/build/qa.XXXXXX")
 app="$dest/TakeRoom.app"
-mkdir -p "$app" build/reel
+mkdir -p "$app"
 device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys
 devices=json.load(sys.stdin)["devices"]
 phones=[d for key,ds in devices.items() if ".iOS-" in key and int(key.split(".iOS-")[1].split("-")[0])>=26 for d in ds if d["name"].startswith("iPhone")]
