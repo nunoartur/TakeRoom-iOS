@@ -1,0 +1,23 @@
+name: Capture TakeRoom preview
+on:
+  push:
+    branches: [codex/takeroom-promo]
+    paths: ['Promo/**', '.github/workflows/preview.yml']
+permissions:
+  contents: read
+jobs:
+  record:
+    if: github.event.repository.private == true
+    runs-on: macos-26
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: bash Promo/record.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: TakeRoom-preview
+          path: build/reel
+          retention-days: 2
