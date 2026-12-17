@@ -2,9 +2,15 @@ import SwiftUI
 import PhotosUI
 import PencilKit
 
+private struct BoardDestination: Identifiable {
+    let project: UUID?
+    var id: String { project?.uuidString ?? "loose" }
+}
+
 struct BoardList: View {
     @EnvironmentObject private var library: Library
     @State private var create = false
+    @State private var destination: BoardDestination?
     var body: some View {
         List {
             link(nil, "Loose ideas", nil)
@@ -16,23 +22,72 @@ struct BoardList: View {
             }
         }
         .navigationTitle("Boards")
+        .fullScreenCover(item: $destination) { BoardRoom(project: $0.project) }
         .sheet(isPresented: $create) { Editor(.project(Project()), existing: false) }
     }
     private func link(_ id: UUID?, _ name: String, _ cover: String?) -> some View {
         let cards = library.data.studio.cards.filter { $0.project == id }
-        return NavigationLink { Board(project: id) } label: {
+        return Button { destination = BoardDestination(project: id) } label: {
             HStack(spacing: 14) {
                 Cover(file: cards.reversed().compactMap(\.photo).first ?? cover, size: 60)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(name).font(.headline)
                     Text(cards.count == 1 ? "1 pin" : "\(cards.count) pins").foregroundStyle(.secondary).font(.subheadline)
                 }
-            }.padding(.vertical, 4)
-        }
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }.padding(.vertical, 4).contentShape(Rectangle())
+        }.buttonStyle(.plain)
     }
 }
 
-struct Board: View {
+// Both entry points present above Home. The tab bar and mini player stay
+// mounted behind the board, preserving the queue and navigation path.
+struct BoardRoom: View {
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var library: Library
+    @EnvironmentObject private var player: Player
+    let project: UUID?
+
+    var body: some View {
+        NavigationStack {
+            Board(project: project)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close board", systemImage: "xmark") { dismiss() }
+                    }
+                    if let song = player.current {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button(action: player.toggle) {
+                                Image(systemName: player.playing ? "pause.fill" : "play.fill")
+                            }
+                            .accessibilityLabel(player.playing ? "Pause \(song.name)" : "Play \(song.name)")
+                        }
+                    }
+                }
+        }
+        .tint(library.data.palette(project).ink)
+        .alert("TakeRoom", isPresented: Binding(
+            get: { library.error != nil || player.error != nil },
+            set: { if !$0 { library.error = nil; player.error = nil } }
+        )) {
+            Button("OK") { library.error = nil; player.error = nil }
+        } message: { Text(library.error ?? player.error ?? "") }
+    }
+}
+
+private struct BoardToolStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+            .foregroundStyle(configuration.role == .destructive ? AnyShapeStyle(.red) : AnyShapeStyle(.tint))
+            .opacity(enabled ? (configuration.isPressed ? 0.5 : 1) : 0.3)
+    }
+}
+
+private struct Board: View {
     @EnvironmentObject private var library: Library
     let project: UUID?
     @State private var photos: [PhotosPickerItem] = []
@@ -84,7 +139,7 @@ struct Board: View {
                 }
                 if loading { ProgressView().padding().background(.ultraThinMaterial, in: Circle()) }
             }
-            .clipped()
+            .clipped().contentShape(Rectangle())
             .simultaneousGesture(MagnifyGesture().updating($pinch) { v, state, _ in
                 state = v.magnification
             }.onEnded { v in zoom = min(max(zoom*v.magnification, 0.1), 3) })
@@ -94,7 +149,8 @@ struct Board: View {
                 fit(using: size)
             }
         }
-        .safeAreaInset(edge: .bottom) { controls }
+        .safeAreaInset(edge: .bottom, spacing: 0) { controls }
+        .background(palette.backdrop.ignoresSafeArea())
         .tint(palette.ink)
         .navigationTitle(name).navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -176,11 +232,10 @@ struct Board: View {
     private var controls: some View {
         VStack(spacing: 8) {
             if linking != nil {
-                HStack { Text("Tap another pin to link or unlink").font(.footnote); Spacer(); Button("Cancel") { linking = nil } }
+                HStack { Text("Tap another pin to link or unlink").font(.footnote); Spacer(); Button("Cancel") { linking = nil } }.padding(.horizontal, 12)
             } else if let card = focus {
-                HStack {
+                HStack(spacing: 0) {
                     Button("Edit", systemImage: "slider.horizontal.3") { editing = card }
-                    Spacer()
                     if card.kind == .photo {
                         Button("Pin photo colors", systemImage: "paintpalette.fill") {
                             let colors = Palette.sample(card.photo)
@@ -188,44 +243,33 @@ struct Board: View {
                                 editing = BoardCard(project: project, kind: .palette, x: card.x+60, y: card.y+110, swatches: colors)
                             }
                         }
-                        Spacer()
                     }
                     if card.kind == .link, let url = URL(string: card.link), ["http","https"].contains(url.scheme?.lowercased() ?? "") {
                         Link(destination: url) { Image(systemName: "safari") }.accessibilityLabel("Open reference")
-                        Spacer()
                     }
                     if let song = library.data.tracks.first(where: { $0.id == card.track }) {
                         Button("Play or pause", systemImage: "playpause.fill") {
                             if library.player.current?.id == song.id { library.player.toggle() }
                             else { library.player.play(song, in: [song], catalog: library.data) }
                         }
-                        Spacer()
                     }
                     Button("Connect", systemImage: "link") { linking = card.id }.disabled(cards.count < 2)
-                    Spacer()
                     Button("Bring to front", systemImage: "square.3.layers.3d.top.filled") { library.change { $0.studio.place(card) } }
-                    Spacer()
                     Button("Remove", systemImage: "trash", role: .destructive) { remove = card }
-                    Spacer()
                     Button("Deselect", systemImage: "xmark.circle.fill") { selected = nil }
-                }.labelStyle(.iconOnly)
+                }.labelStyle(.iconOnly).buttonStyle(BoardToolStyle())
             } else {
-                HStack {
+                HStack(spacing: 0) {
                     Button("Photos", systemImage: "photo.on.rectangle") { picker = true }
-                    Spacer()
                     Button("Sticky note", systemImage: "note.text.badge.plus") { create(.note) }
-                    Spacer()
                     Button("Drawing", systemImage: "pencil.tip") { create(.drawing) }
-                    Spacer()
                     Button("Track", systemImage: "waveform") { create(.track) }.disabled(library.data.tracks.isEmpty)
-                    Spacer()
                     Button("Web link", systemImage: "link") { create(.link) }
-                    Spacer()
                     Button("Colors", systemImage: "paintpalette") { create(.palette) }
-                }.labelStyle(.iconOnly)
+                }.labelStyle(.iconOnly).buttonStyle(BoardToolStyle())
             }
-        }.font(.title3).frame(minHeight: 44).padding(.horizontal, 18).padding(.vertical, 6)
-        .background(.regularMaterial, in: Capsule()).padding(.horizontal, 12).padding(.bottom, 8)
+        }.font(.title3).frame(minHeight: 44).padding(.horizontal, 10).padding(.vertical, 6)
+        .glassBar().padding(.horizontal, 12).padding(.bottom, 8)
     }
 
     private func create(_ kind: BoardCard.Kind) {

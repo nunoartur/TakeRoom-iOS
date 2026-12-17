@@ -6,8 +6,8 @@ app="$dest/TakeRoom.app"
 mkdir -p "$app" build/screens
 device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys
 devices=json.load(sys.stdin)["devices"]
-phones=[d for key,ds in devices.items() if ".iOS-" in key for d in ds if d["name"].startswith("iPhone")]
-print(next((d for d in phones if d["name"] in ["iPhone 16","iPhone 15"]),phones[0])["udid"])')
+phones=[d for key,ds in devices.items() if ".iOS-" in key and int(key.split(".iOS-")[1].split("-")[0])>=26 for d in ds if d["name"].startswith("iPhone")]
+print(next((d for d in phones if d["name"] in ["iPhone 17","iPhone 16"]),phones[0])["udid"])')
 echo "Testing on $device"
 echo "Compiling simulator binary"
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
@@ -22,7 +22,7 @@ codesign --force --sign - "$app"
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
 id=studio.takeroom.personal.t8c437
-for screen in library board tasks theme voice project palette checklist; do
+for screen in library mini board player tasks theme voice project palette checklist; do
   SIMCTL_CHILD_TAKEROOM_SCREEN="$screen" xcrun simctl launch "$device" "$id"
   if [[ "$screen" == library ]]; then sleep 6; else sleep 3; fi
   xcrun simctl io "$device" screenshot "$PWD/build/screens/$screen.png"

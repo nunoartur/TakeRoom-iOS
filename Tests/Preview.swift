@@ -5,7 +5,9 @@ struct TestScreen: View {
     let screen = ProcessInfo.processInfo.environment["TAKEROOM_SCREEN"] ?? "library"
     @ViewBuilder var body: some View {
         switch screen {
-        case "board": NavigationStack { Board(project: nil) }
+        case "board": Home().fullScreenCover(isPresented: .constant(true)) { BoardRoom(project: nil) }
+        case "mini": Home()
+        case "player": NowPlaying()
         case "tasks": NavigationStack { Planner() }
         case "checklist": if let item = library.data.studio.tasks.last { TaskEditor(item: item) }
         case "project": if let album = library.data.projects.first { NavigationStack { CollectionView(section: 0, projectID: album.id) } }
@@ -23,6 +25,7 @@ struct TestScreen: View {
            let bytes = try? Data(contentsOf: source) { album.cover = try? Storage.saveImage(bytes) }
         data.save(album)
         var song = Track(name: "Recorder check", version: "Draft", bpm: "90")
+        song.duration = 145
         song.project = album.id
         song.file = "test-only"
         data.save(song)

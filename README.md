@@ -4,12 +4,12 @@ TakeRoom is a SwiftUI music library for iOS 17 and later. It starts empty and st
 
 ## Build and install
 
-1. Use a private GitHub repository and check your remaining included Actions usage in GitHub Settings under Billing. A push to main that includes app or build files starts one macOS job with an eight-minute timeout. A run can also be started in Actions under Build iPhone app. The timeout limits the job, but does not check your GitHub billing balance.
+1. Use a private GitHub repository and check your remaining included Actions usage in GitHub Settings under Billing. A push to main that includes app or build files starts one macOS job with a ten-minute timeout. A run can also be started in Actions under Build iPhone app. The timeout limits the job, but does not check your GitHub billing balance.
 2. Open the successful workflow run and download TakeRoom-iPhone under Artifacts. Extract the ZIP to get TakeRoom.ipa. The workflow retains artifacts for seven days.
 3. On Windows, use [Sideloadly](https://sideloadly.io/) to sign the IPA for your iPhone. Use your Apple account only in the signing app. Connect the phone over USB and follow the device prompts. Apple may require Developer Mode. Keep the same Apple account and app identifier for updates.
 4. A free personal signature expires after seven days. Refresh before expiry. Keep backups before reinstalling, updating or deleting the app. Deleting the app can remove all local files.
 
-On a Mac with full Xcode installed and selected, run `bash Scripts/build.sh` in the project root. The script runs catalog tests on macOS and builds the device package at `build/TakeRoom.ipa`. It uses the iPhone SDK directly. The resulting package needs signing before installation. No signing certificates or Apple account details belong in the repository.
+On a Mac with Xcode 26 or newer installed and selected, run `bash Scripts/build.sh` in the project root. The script runs catalog tests on macOS and builds the device package at `build/TakeRoom.ipa`. It uses the iPhone SDK directly. The resulting package needs signing before installation. No signing certificates or Apple account details belong in the repository.
 
 ## Use
 
@@ -23,11 +23,11 @@ Back up the TakeRoom folder before updating. Sign the new package with the same 
 
 ### Boards
 
-Open Boards for Loose ideas, or choose a project and open its board. Use the bottom bar to add photos, sticky notes, sketches, track references, web links and palettes. Drag a pin to position it, drag empty space to pan and pinch to zoom. Tap the viewfinder to fit everything on screen. Select a pin to change its size, rotation or caption, bring it to the front, play a linked song or remove it. Select the chain icon and tap a second pin to add or remove a connection. Deleting a project moves its pins to Loose ideas.
+Open Boards for Loose ideas, or choose a project and open its board. The board opens full screen and keeps your song playing. Pause or resume at the top and tap × to return to the mini player. Use the bottom bar to add photos, sticky notes, sketches, track references, web links and palettes. Drag a pin to position it, drag empty space to pan and pinch to zoom. Tap the viewfinder to fit everything on screen. Select a pin to change its size, rotation or caption, bring it to the front, play a linked song or remove it. Select the chain icon and tap a second pin to add or remove a connection. Deleting a project moves its pins to Loose ideas.
 
 ### Appearance
 
-Open the palette button in Library for app settings and the optional intro animation. Automatic mode extracts colors from artwork on your device. The cover sets the background and the app lightens dark colors for readability. Tap a project or Now Playing cover to view its swatches and customize that palette. Tracks inherit the project choice unless you save a separate track palette. Select Use inherited palette to clear an override.
+Controls use Liquid Glass on iOS 26 and later, with translucent materials on earlier versions. Open the palette button in Library for app settings and the optional intro animation. Automatic mode extracts colors from artwork on your device. The cover sets the background and the app lightens dark colors for readability. Tap a project or Now Playing cover to view its swatches and customize that palette. Tracks inherit the project choice unless you save a separate track palette. Select Use inherited palette to clear an override.
 
 ### Tasks
 

@@ -10,6 +10,9 @@ struct TakeRoomApp: App {
                 TestScreen().onAppear {
                     if ProcessInfo.processInfo.environment["TAKEROOM_SCREEN"] != "library" {
                         library.change { TestScreen.seed(&$0) }
+                        if ["board", "project", "player", "mini"].contains(ProcessInfo.processInfo.environment["TAKEROOM_SCREEN"] ?? "") {
+                            library.player.previewTrack(library.data.tracks.first)
+                        }
                     }
                 }
                 #else
@@ -87,6 +90,7 @@ struct CollectionView: View {
     @State private var remove: EditItem?
     @State private var appearance = false
     @State private var artwork = false
+    @State private var showingBoard = false
     @Environment(\.accessibilityReduceMotion) private var reduce
     private var palette: Palette { library.data.palette(projectID) }
     private var project: Project? { library.data.projects.first { $0.id == projectID } }
@@ -115,15 +119,15 @@ struct CollectionView: View {
                                 .shadow(color: palette.ink.opacity(0.18), radius: 25, y: 12)
                         }.buttonStyle(.plain).accessibilityLabel("View cover and palette")
                         HStack(spacing: 10) {
-                            NavigationLink { Board(project: project.id) } label: { Label("Board", systemImage: "square.grid.2x2") }
+                            Button { showingBoard = true } label: { Label("Board", systemImage: "square.grid.2x2") }
                             NavigationLink { Planner(project: project.id) } label: { Label("Tasks", systemImage: "checklist") }
                             Button { appearance = true } label: { Image(systemName: "paintpalette") }.accessibilityLabel("Project palette")
-                        }.font(.subheadline.weight(.semibold)).buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        }.font(.subheadline.weight(.semibold)).glassButtons().buttonBorderShape(.capsule)
                         if !project.notes.isEmpty { Text(project.notes).foregroundStyle(.secondary).textSelection(.enabled) }
                         if let first = tracks.first {
                             Button { player.play(first, in: tracks, catalog: library.data) } label: {
                                 Label("Play project", systemImage: "play.fill").fontWeight(.semibold)
-                            }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).foregroundStyle(.black)
+                            }.glassButtons(prominent: true).buttonBorderShape(.capsule).foregroundStyle(.black)
                         }
                     }.frame(maxWidth: .infinity).padding(.bottom)
                 }.listRowBackground(Color.clear).listRowSeparator(.hidden)
@@ -168,11 +172,11 @@ struct CollectionView: View {
                                 .foregroundStyle(.secondary).multilineTextAlignment(.center)
                             Button { addTrack() } label: {
                                 Label("Import track", systemImage: "plus").frame(maxWidth: .infinity)
-                            }.buttonStyle(.borderedProminent).foregroundStyle(.black).fontWeight(.semibold)
+                            }.glassButtons(prominent: true).foregroundStyle(.black).fontWeight(.semibold)
                             if isLibrary {
                                 Button { editor = .project(Project()) } label: {
                                     Label("New project", systemImage: "folder.badge.plus").frame(maxWidth: .infinity)
-                                }.buttonStyle(.bordered).tint(.white)
+                                }.glassButtons().tint(.white)
                             }
                         }.buttonBorderShape(.capsule).controlSize(.large).padding(.horizontal, 12)
                             .padding(.top, project == nil ? 52 : 8).frame(maxWidth: .infinity)
@@ -208,6 +212,7 @@ struct CollectionView: View {
             }
         }
         .sheet(isPresented: $appearance) { ThemeSheet(scope: projectID) }
+        .fullScreenCover(isPresented: $showingBoard) { BoardRoom(project: projectID) }
         .sheet(isPresented: $artwork) {
             if let project { ArtView(id: project.id, title: project.name) }
         }

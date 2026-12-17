@@ -6,26 +6,29 @@ struct MiniPlayer: View {
     let song: Track
     let expand: () -> Void
     var body: some View {
-        VStack(spacing: 0) {
-            ProgressView(value: min(song.duration, player.elapsed), total: max(0.01, song.duration))
-                .progressViewStyle(.linear)
-            HStack(spacing: 10) {
-                Button(action: expand) {
-                    HStack(spacing: 12) {
-                        Cover(file: library.data.cover(song), size: 44)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(song.name).font(.headline)
-                            if !song.version.isEmpty { Text(song.version).font(.subheadline).foregroundStyle(.secondary) }
-                        }.lineLimit(1)
-                        Spacer(minLength: 0)
-                    }.contentShape(Rectangle())
-                }
-                Button(action: player.toggle) {
-                    Image(systemName: player.playing ? "pause.fill" : "play.fill").frame(width: 42, height: 44)
-                }
-                Button { player.step(1) } label: { Image(systemName: "forward.end.fill").frame(width: 40, height: 44) }
-            }.font(.title3).buttonStyle(.plain).padding(.horizontal, 16).padding(.vertical, 9)
-        }.background(.regularMaterial)
+        HStack(spacing: 4) {
+            Button(action: expand) {
+                HStack(spacing: 12) {
+                    Cover(file: library.data.cover(song), size: 40).clipShape(Circle())
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(song.name).font(.subheadline.weight(.semibold))
+                        if !song.version.isEmpty { Text(song.version).font(.caption).foregroundStyle(.secondary) }
+                        ProgressView(value: min(song.duration, player.elapsed), total: max(0.01, song.duration))
+                            .progressViewStyle(.linear)
+                    }.lineLimit(1)
+                }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+            }.accessibilityHint("Open Now Playing")
+            Button(action: player.toggle) {
+                Image(systemName: player.playing ? "pause.fill" : "play.fill").frame(width: 44, height: 44)
+            }.accessibilityLabel(player.playing ? "Pause" : "Play")
+            Button { player.step(1) } label: {
+                Image(systemName: "forward.end.fill").frame(width: 44, height: 44)
+            }.accessibilityLabel("Next track")
+        }
+        .font(.title3).buttonStyle(.plain)
+        .padding(.leading, 9).padding(.trailing, 12).padding(.vertical, 7)
+        .glassBar()
+        .padding(.horizontal, 12).padding(.vertical, 5)
     }
 }
 
@@ -93,7 +96,7 @@ struct NowPlaying: View {
                                 Label(count > 0 ? "Voice notes · \(count)" : "Voice note", systemImage: "mic.fill")
                             }
                             Button("Task", systemImage: "plus") { task = WorkItem(project: song.project, track: song.id) }
-                        }.font(.subheadline.weight(.semibold)).buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        }.font(.subheadline.weight(.semibold)).glassButtons().buttonBorderShape(.capsule)
                         if !song.notes.isEmpty { textBlock("Notes", song.notes) }
                         if !song.lyrics.isEmpty { textBlock("Lyrics", song.lyrics) }
                     }.padding(24)

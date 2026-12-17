@@ -16,6 +16,14 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private var voiceInUse = false
     private var resumeAfterInterruption = false
 
+    #if SCREEN_CHECK
+    func previewTrack(_ song: Track?) {
+        current = song
+        playing = song != nil
+        elapsed = 38
+    }
+    #endif
+
     override init() {
         super.init()
         let commands = MPRemoteCommandCenter.shared()

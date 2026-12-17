@@ -16,8 +16,8 @@ concurrency:
 jobs:
   ios:
     if: github.event.repository.private == true
-    runs-on: macos-15
-    timeout-minutes: 8
+    runs-on: macos-26
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,7 +31,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Smoke test on iPhone simulator
-        timeout-minutes: 4
+        timeout-minutes: 6
         run: bash Scripts/smoke.sh
       - uses: actions/upload-artifact@v7
         if: always()

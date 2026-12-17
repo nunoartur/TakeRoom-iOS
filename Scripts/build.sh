@@ -1,6 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+xcodebuild -version
+xcrun --sdk iphoneos --show-sdk-version
 mkdir -p build
 work=$(mktemp -d "$PWD/build/run.XXXXXX")
 app="$work/Payload/TakeRoom.app"
