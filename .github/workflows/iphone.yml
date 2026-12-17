@@ -37,5 +37,7 @@ jobs:
         if: always()
         with:
           name: Simulator-screens
-          path: build/screens/*.png
+          path: |
+            build/screens/*.png
+            build/screens/*.mov
           retention-days: 2

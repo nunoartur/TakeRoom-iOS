@@ -17,6 +17,10 @@ Create a project from the plus menu. Open the project and import a track from Fi
 
 Tap a track to play it. Tap the player above the tab bar for the waveform, playback controls, notes and lyrics. Removing a project leaves the tracks in the library. Deleting a track removes its imported copy.
 
+## Version 1.1.1
+
+The intro starts when the app becomes active. It also appears when returning from the background to the main interface with music stopped. Tap anywhere to skip it. Reduce Motion keeps the logo still. Open Library → palette icon → Preview intro to replay it in the chosen accent. The Show startup intro switch controls future launches. Tap Save to keep the setting.
+
 ## Version 1.1
 
 Back up the TakeRoom folder before updating. Sign the new package with the same Apple account and bundle identifier used for 1.0, then install over the existing copy. Keep the existing app installed. Version 1.1 reads the original library and adds empty boards, tasks and voice notes. Opening the updated library in the older version and saving changes there can remove new information.

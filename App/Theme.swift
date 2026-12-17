@@ -67,6 +67,7 @@ struct ThemeSheet: View {
     var scope: UUID?
     @State private var draft = ThemeChoice()
     @State private var intro = true
+    @State private var previewIntro = false
     @State private var problem: String?
     private var art: String? { library.data.artwork(for: scope) }
     private var palette: Palette { Palette(draft, art: art) }
@@ -105,8 +106,10 @@ struct ThemeSheet: View {
                     }), supportsOpacity: false)
                     Divider()
                     if scope == nil {
-                        Toggle("Animate on startup", isOn: $intro)
-                        Text("Projects and tracks can override these settings.").font(.footnote).foregroundStyle(.secondary)
+                        Toggle("Show startup intro", isOn: $intro)
+                        Button("Preview intro", systemImage: "play.fill") { previewIntro = true }
+                            .glassButtons()
+                        Text("Tap anywhere to skip the intro.").font(.footnote).foregroundStyle(.secondary)
                     } else {
                         Button("Use inherited palette") { save(reset: true) }
                         Text("A track inherits its project’s settings. A project inherits your app settings.").font(.footnote).foregroundStyle(.secondary)
@@ -124,6 +127,14 @@ struct ThemeSheet: View {
             } message: { Text(problem ?? "") }
         }
         .tint(palette.ink)
+        .accessibilityHidden(previewIntro)
+        .interactiveDismissDisabled(previewIntro)
+        .overlay {
+            if previewIntro {
+                StartupIntro(color: palette.ink) { previewIntro = false }
+                    .transition(.opacity)
+            }
+        }
         .onAppear { draft = library.data.theme(for: scope); intro = library.data.studio.showIntro }
     }
 
@@ -147,42 +158,6 @@ struct ThemeSheet: View {
         if let scope { next.studio.overrides[scope] = reset ? nil : draft }
         else { next.studio.theme = draft; next.studio.showIntro = intro }
         do { try library.commit(next); dismiss() } catch { problem = error.localizedDescription }
-    }
-}
-
-struct Opening: View {
-    @EnvironmentObject private var library: Library
-    @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var revealed = false
-    @State private var finished = false
-    private var show: Bool { library.data.studio.showIntro && !reduce && !finished }
-    var body: some View {
-        ZStack {
-            Home().opacity(show ? 0 : 1).scaleEffect(show ? 0.975 : 1).accessibilityHidden(show)
-            if show {
-                let tones = library.data.palette()
-                ZStack {
-                    Color(white: 0.035).ignoresSafeArea()
-                    RadialGradient(colors: [tones.ink.opacity(0.15), .clear], center: .center, startRadius: 0, endRadius: 220)
-                    VStack(spacing: 22) {
-                        HStack(spacing: 6) {
-                            ForEach(0..<5, id: \.self) { i in
-                                Capsule().fill(tones.ink).frame(width: 8, height: revealed ? [14,34,58,32,17][i] : 8)
-                                    .animation(.spring(duration: 0.45, bounce: 0.32).delay(Double(i)*0.045), value: revealed)
-                            }
-                        }.frame(height: 60).rotationEffect(.degrees(9))
-                        Text("TakeRoom").font(.system(size: 32, weight: .bold, design: .rounded)).tracking(-1)
-                            .opacity(revealed ? 1 : 0).offset(y: revealed ? 0 : 10)
-                    }
-                }.transition(.opacity).onTapGesture { withAnimation(.easeOut(duration: 0.2)) { finished = true } }
-            }
-        }
-        .task {
-            guard show else { finished = true; return }
-            withAnimation(.easeOut(duration: 0.42)) { revealed = true }
-            try? await Task.sleep(for: .milliseconds(850))
-            withAnimation(.easeInOut(duration: 0.4)) { finished = true }
-        }
     }
 }
 

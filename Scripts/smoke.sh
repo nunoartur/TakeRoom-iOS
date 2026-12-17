@@ -22,9 +22,12 @@ codesign --force --sign - "$app"
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
 id=studio.takeroom.personal.t8c437
-for screen in library mini board photo player tasks theme voice project palette checklist; do
+# Capture the real launch rather than checking just the settled library.
+xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+python3 Scripts/launch_check.py "$device" "$id"
+for screen in mini board photo player tasks theme voice project palette checklist; do
   SIMCTL_CHILD_TAKEROOM_SCREEN="$screen" xcrun simctl launch "$device" "$id"
-  if [[ "$screen" == library ]]; then sleep 6; else sleep 3; fi
+  sleep 3
   xcrun simctl io "$device" screenshot "$PWD/build/screens/$screen.png"
   sips -Z 900 "$PWD/build/screens/$screen.png" >/dev/null
   xcrun simctl terminate "$device" "$id"
